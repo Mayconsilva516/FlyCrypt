@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obfuscator</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <img src="/img/logo.png" alt="Obfuscator" class="logo">
+        <h1>Obfuscator</h1>
+        
+        <div class="drop-zone" id="dropZone">
+            <div class="file-default">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+                    <path d="M12 16V4M12 4L8 8M12 4L16 8"/>
+                    <path d="M4 14V20C4 21 5 22 6 22H18C19 22 20 21 20 20V14"/>
+                </svg>
+                <p>Drop .lua file here</p>
+            </div>
+            <div class="file-selected">
+                <p class="filename" id="fileName"></p>
+                <p class="file-size" id="fileSize"></p>
+            </div>
+            <input type="file" id="fileInput" accept=".lua">
+        </div>
+        
+        <button class="btn" id="submitBtn">Obfuscar</button>
+        <p class="status" id="status"></p>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const submitBtn = document.getElementById('submitBtn');
+        const status = document.getElementById('status');
+
+        let currentFile = null;
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file?.name.endsWith('.lua')) {
+                setFile(file);
+            }
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files[0]) {
+                setFile(fileInput.files[0]);
+            }
+        });
+
+        function setFile(file) {
+            currentFile = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatSize(file.size);
+            dropZone.classList.add('has-file');
+            submitBtn.classList.add('active');
+            status.textContent = '';
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        submitBtn.addEventListener('click', async () => {
+            if (!currentFile) return;
+
+            submitBtn.textContent = 'Obfuscando...';
+            submitBtn.classList.remove('active');
+            status.textContent = '';
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+
+            try {
+                const res = await fetch('/obfuscate', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) throw new Error('Erro');
+
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'obfuscated_' + currentFile.name;
+                a.click();
+                URL.revokeObjectURL(url);
+
+                status.textContent = 'Arquivo obfuscado!';
+                status.className = 'status success';
+            } catch (err) {
+                status.textContent = 'Erro ao obfuscar';
+                status.className = 'status error';
+                submitBtn.classList.add('active');
+            }
+
+            submitBtn.textContent = 'Obfuscar';
+        });
+    </script>
+</body>
+</html>
